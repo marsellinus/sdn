@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDN Dashboard</title>
+    <!-- Tailwind CSS (via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- vis.js (Network Visualization) -->
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <!-- FontAwesome (icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <style>
+        #mynetwork {
+            width: 100%;
+            height: 400px;
+            border: 1px solid #444;
+            background-color: #1a202c; /* Tailwind dark mode gray-900 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gray-800 flex-shrink-0 flex flex-col items-center py-6 border-r border-gray-700">
+        <h1 class="text-2xl font-bold mb-8 text-blue-400">SDN Controller</h1>
+        <nav class="flex flex-col w-full px-4 gap-2">
+            <a href="#" class="flex items-center gap-3 bg-blue-600 px-4 py-2 rounded shadow"><i class="fas fa-home"></i> Dashboard</a>
+            <a href="#topology" class="flex items-center gap-3 hover:bg-gray-700 px-4 py-2 rounded transition"><i class="fas fa-network-wired"></i> Topologi</a>
+            <a href="#stats" class="flex items-center gap-3 hover:bg-gray-700 px-4 py-2 rounded transition"><i class="fas fa-chart-line"></i> Statistik</a>
+            <a href="#control" class="flex items-center gap-3 hover:bg-gray-700 px-4 py-2 rounded transition"><i class="fas fa-cogs"></i> Kontrol</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-8 overflow-y-auto">
+        <header class="flex justify-between items-center mb-8">
+            <h2 class="text-3xl font-semibold">Dashboard Utama</h2>
+            <div class="text-gray-400 text-sm">Update otomatis aktif</div>
+        </header>
+
+        <!-- Stats Cards -->
+        <section id="stats" class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+                <div class="text-gray-400 text-sm font-semibold mb-2">Total Switch Aktif</div>
+                <div class="text-4xl font-bold text-blue-400" id="stat-switches">0</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+                <div class="text-gray-400 text-sm font-semibold mb-2">Total Flow Rules</div>
+                <div class="text-4xl font-bold text-green-400" id="stat-flows">0</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+                <div class="text-gray-400 text-sm font-semibold mb-2">Paket Masuk</div>
+                <div class="text-4xl font-bold text-purple-400" id="stat-packets">0</div>
+            </div>
+            <div class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+                <div class="text-gray-400 text-sm font-semibold mb-2">Byte Count (Total)</div>
+                <div class="text-4xl font-bold text-yellow-400" id="stat-bytes">0</div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 mb-8">
+            <!-- Topology Area -->
+            <section id="topology" class="xl:col-span-2 bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+                <h3 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Visualisasi Topologi Jaringan</h3>
+                <div id="mynetwork" class="rounded"></div>
+                <div class="mt-4 flex gap-4 text-sm text-gray-400">
+                    <span class="flex items-center gap-1"><div class="w-3 h-3 bg-blue-500 rounded-full"></div> Switch</span>
+                    <span class="flex items-center gap-1"><div class="w-3 h-3 bg-green-500 rounded-full"></div> Host</span>
+                </div>
+            </section>
+
+            <!-- Control Area -->
+            <section id="control" class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700 flex flex-col">
+                <h3 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Kontrol Jaringan</h3>
+                
+                <div class="mb-6">
+                    <h4 class="text-sm text-gray-400 font-semibold mb-2">Aksi Cepat</h4>
+                    <button onclick="resetFlows()" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded transition">
+                        <i class="fas fa-trash-alt mr-2"></i> Reset Tabel Flow (Switch 1)
+                    </button>
+                </div>
+
+                <div>
+                    <h4 class="text-sm text-gray-400 font-semibold mb-2">Aturan Firewall (Block Traffic)</h4>
+                    <form onsubmit="blockTraffic(event)" class="flex flex-col gap-3">
+                        <input type="text" id="src-ip" placeholder="IP Sumber (cth: 10.0.0.1)" required class="bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                        <input type="text" id="dst-ip" placeholder="IP Tujuan (cth: 10.0.0.2)" required class="bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded transition">
+                            <i class="fas fa-ban mr-2"></i> Blokir Koneksi
+                        </button>
+                    </form>
+                    <p id="control-msg" class="text-xs text-green-400 mt-2 hidden">Perintah berhasil dikirim!</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Charts Area -->
+        <section class="bg-gray-800 rounded-lg p-6 shadow border border-gray-700">
+            <h3 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Pemantauan Trafik Real-time</h3>
+            <div class="h-64 relative w-full">
+                <canvas id="trafficChart"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Init Network Topology
+        const nodes = new vis.DataSet();
+        const edges = new vis.DataSet();
+        const container = document.getElementById('mynetwork');
+        const data = { nodes: nodes, edges: edges };
+        const options = {
+            nodes: {
+                shape: 'dot',
+                size: 20,
+                font: { color: '#fff' },
+                borderWidth: 2
+            },
+            edges: { width: 2, color: { color: '#718096' } },
+            groups: {
+                switches: { color: { background: '#3B82F6', border: '#2563EB' } }, // blue
+                hosts: { color: { background: '#10B981', border: '#059669' } } // green
+            },
+            physics: {
+                stabilization: false,
+                barnesHut: { gravitationalConstant: -3000 }
+            }
+        };
+        const network = new vis.Network(container, data, options);
+
+        // Fetch Topology Data
+        async function fetchTopology() {
+            try {
+                const response = await fetch('/api/topology');
+                const topoData = await response.json();
+                
+                console.log("Topology data received:", topoData);
+                
+                if (topoData.nodes && topoData.nodes.length > 0) {
+                    nodes.clear();
+                    edges.clear();
+                    
+                    // Tambahkan nodes
+                    topoData.nodes.forEach(node => {
+                        console.log("Adding node:", node);
+                        nodes.add(node);
+                    });
+                    
+                    // Tambahkan edges
+                    topoData.edges.forEach(edge => {
+                        console.log("Adding edge:", edge);
+                        edges.add(edge);
+                    });
+                    
+                    console.log(`Topology updated: ${topoData.nodes.length} nodes, ${topoData.edges.length} edges`);
+                } else {
+                    console.warn("No topology data received or empty");
+                }
+            } catch (error) {
+                console.error('Error fetching topology:', error);
+            }
+        }
+
+        // Init Chart JS
+        const ctx = document.getElementById('trafficChart').getContext('2d');
+        const trafficChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [], // Time labels
+                datasets: [
+                    {
+                        label: 'Total Paket',
+                        borderColor: '#A78BFA', // Purple
+                        backgroundColor: 'rgba(167, 139, 250, 0.2)',
+                        data: [],
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Flow Rules',
+                        borderColor: '#34D399', // Green
+                        backgroundColor: 'transparent',
+                        data: [],
+                        borderDash: [5, 5],
+                        tension: 0.1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: '#fff' } }
+                },
+                scales: {
+                    x: { ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } },
+                    y: { ticks: { color: '#9CA3AF' }, grid: { color: '#374151' }, beginAtZero: true }
+                }
+            }
+        });
+
+        // Fetch Stats Data
+        async function fetchStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const resData = await response.json();
+                
+                if (resData.error) return;
+
+                // Update Cards
+                document.getElementById('stat-switches').textContent = resData.switches || 0;
+                document.getElementById('stat-flows').textContent = resData.flows || 0;
+                document.getElementById('stat-packets').textContent = resData.packets || 0;
+                document.getElementById('stat-bytes').textContent = resData.bytes || 0;
+
+                // Update Chart
+                const now = new Date();
+                const timeStr = `${now.getHours()}:${now.getMinutes()}:${now.getSeconds()}`;
+                
+                if (trafficChart.data.labels.length > 10) {
+                    trafficChart.data.labels.shift();
+                    trafficChart.data.datasets[0].data.shift();
+                    trafficChart.data.datasets[1].data.shift();
+                }
+
+                trafficChart.data.labels.push(timeStr);
+                trafficChart.data.datasets[0].data.push(resData.packets || 0);
+                trafficChart.data.datasets[1].data.push(resData.flows || 0);
+                trafficChart.update();
+
+            } catch (error) {
+                console.error('Error fetching stats:', error);
+            }
+        }
+
+        // Control Actions
+        async function resetFlows() {
+            try {
+                const res = await fetch('/api/control/reset', { method: 'POST' });
+                const result = await res.json();
+                showMsg(result.message);
+            } catch (e) {
+                alert('Terkendala: ' + e);
+            }
+        }
+
+        async function blockTraffic(e) {
+            e.preventDefault();
+            const src = document.getElementById('src-ip').value;
+            const dst = document.getElementById('dst-ip').value;
+            try {
+                const res = await fetch('/api/control/block', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ src, dst })
+                });
+                const result = await res.json();
+                showMsg(result.message);
+                
+                document.getElementById('src-ip').value = '';
+                document.getElementById('dst-ip').value = '';
+            } catch (e) {
+                alert('Terkendala: ' + e);
+            }
+        }
+
+        function showMsg(text) {
+            const msgEl = document.getElementById('control-msg');
+            msgEl.textContent = text;
+            msgEl.classList.remove('hidden');
+            setTimeout(() => msgEl.classList.add('hidden'), 3000);
+        }
+
+        // Initialize and setup polling
+        fetchTopology();
+        fetchStats();
+        
+        setInterval(fetchStats, 3000); // Update stats every 3s
+        setInterval(fetchTopology, 10000); // Update topology every 10s
+
+    </script>
+</body>
+</html>
